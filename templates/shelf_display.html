@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelf Display — Job Manager</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'Segoe UI',Arial,sans-serif;
+  background:#0a0c10;color:#e2e8f0;
+  min-height:100vh;padding:20px;
+  user-select:none;
+}
+
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:24px;padding-bottom:14px;
+  border-bottom:1px solid #1e2530;
+}
+.brand{font-size:13px;font-weight:600;letter-spacing:.12em;
+  text-transform:uppercase;color:#4a5568}
+.hdr-title{font-size:22px;font-weight:700;color:#e2e8f0}
+.hdr-right{text-align:right;font-size:12px;color:#4a5568;font-family:'Courier New',monospace}
+#ts{color:#718096}
+
+/* Grid */
+.shelf-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+  gap:14px;
+}
+
+.shelf-card{
+  border-radius:10px;overflow:hidden;
+  border:1.5px solid transparent;
+  transition:border-color .3s,background .3s;
+  position:relative;
+}
+.shelf-card.ok{
+  background:#0d1f14;border-color:#166534;
+}
+.shelf-card.warn{
+  background:#1c1507;border-color:#92400e;
+}
+.shelf-card.low{
+  background:#1a0707;border-color:#991b1b;
+  animation:pulse 2s ease-in-out infinite;
+}
+@keyframes pulse{
+  0%,100%{border-color:#991b1b}
+  50%{border-color:#f87171}
+}
+.shelf-card.empty{
+  background:#12151a;border-color:#374151;
+  opacity:.6;
+}
+
+.card-top{
+  padding:12px 14px 8px;
+  display:flex;align-items:flex-start;justify-content:space-between;
+}
+.loc-id{
+  font-family:'Courier New',monospace;
+  font-size:10px;font-weight:700;letter-spacing:.1em;
+  text-transform:uppercase;padding:2px 7px;
+  border-radius:4px;
+}
+.shelf-card.ok   .loc-id{background:#14532d;color:#4ade80}
+.shelf-card.warn .loc-id{background:#78350f;color:#fbbf24}
+.shelf-card.low  .loc-id{background:#7f1d1d;color:#f87171}
+.shelf-card.empty .loc-id{background:#1f2937;color:#6b7280}
+
+.mat-type{
+  font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+}
+.inlay-type{color:#60a5fa}
+.ribbon-type{color:#c084fc}
+.other-type{color:#94a3b8}
+
+.mat-name{
+  padding:0 14px 4px;
+  font-size:15px;font-weight:600;color:#e2e8f0;
+  line-height:1.3;
+  min-height:40px;display:flex;align-items:center;
+}
+
+.qty-row{
+  padding:8px 14px 10px;
+  display:flex;align-items:baseline;gap:6px;
+}
+.qty-val{
+  font-family:'Courier New',monospace;
+  font-size:28px;font-weight:800;line-height:1;
+}
+.shelf-card.ok   .qty-val{color:#4ade80}
+.shelf-card.warn .qty-val{color:#fbbf24}
+.shelf-card.low  .qty-val{color:#f87171}
+.shelf-card.empty .qty-val{color:#4b5563}
+.qty-unit{font-size:11px;color:#6b7280;font-family:'Courier New',monospace}
+
+/* Progress bar */
+.bar-track{
+  height:4px;background:#1e2530;
+  margin:0 14px 12px;border-radius:2px;
+}
+.bar-fill{
+  height:100%;border-radius:2px;transition:width .5s ease;
+}
+.shelf-card.ok   .bar-fill{background:#4ade80}
+.shelf-card.warn .bar-fill{background:#fbbf24}
+.shelf-card.low  .bar-fill{background:#f87171}
+.shelf-card.empty .bar-fill{background:#374151;width:0%}
+
+/* Section labels */
+.section-label{
+  font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:#4a5568;margin:20px 0 10px;
+  display:flex;align-items:center;gap:10px;
+}
+.section-label::after{content:'';flex:1;height:1px;background:#1e2530}
+
+/* Footer */
+footer{
+  margin-top:28px;text-align:center;
+  font-size:11px;color:#374151;font-family:'Courier New',monospace;
+}
+
+/* No materials */
+.no-shelf{
+  text-align:center;padding:80px 20px;color:#374151;
+}
+.no-shelf h2{font-size:20px;margin-bottom:8px;color:#4a5568}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="brand">Starport · MCC Company</div>
+    <div class="hdr-title">Shelf Inventory</div>
+  </div>
+  <div class="hdr-right">
+    <div>Refreshes every 30s</div>
+    <div id="ts">—</div>
+  </div>
+</header>
+
+<div id="root"></div>
+
+<footer>
+  Starport Job Manager · <a href="/" style="color:#4a5568">Back to App</a>
+</footer>
+
+<script>
+async function load() {
+  try {
+    const d = await fetch('/api/shelf/snapshot').then(r=>r.json());
+    document.getElementById('ts').textContent = 'Updated ' + d.ts;
+    render(d.materials || []);
+  } catch(e) {
+    document.getElementById('root').innerHTML =
+      '<div class="no-shelf"><h2>Cannot reach server</h2><p>Check that Job Manager is running.</p></div>';
+  }
+}
+
+function render(materials) {
+  const root = document.getElementById('root');
+  if (!materials.length) {
+    root.innerHTML = '<div class="no-shelf"><h2>No shelf materials configured</h2>' +
+      '<p>Add materials in the Shelf tab of Job Manager.</p></div>';
+    return;
+  }
+
+  const inlays = materials.filter(m=>m.material_type==='Inlay');
+  const ribbon = materials.filter(m=>m.material_type==='Ribbon');
+  const other  = materials.filter(m=>m.material_type!=='Inlay'&&m.material_type!=='Ribbon');
+
+  let h = '';
+  if (inlays.length) {
+    h += '<div class="section-label">Inlays</div><div class="shelf-grid">';
+    h += inlays.map(m => card(m)).join('');
+    h += '</div>';
+  }
+  if (ribbon.length) {
+    h += '<div class="section-label" style="margin-top:28px">Ribbon</div><div class="shelf-grid">';
+    h += ribbon.map(m => card(m)).join('');
+    h += '</div>';
+  }
+  if (other.length) {
+    h += '<div class="section-label" style="margin-top:28px">Other</div><div class="shelf-grid">';
+    h += other.map(m => card(m)).join('');
+    h += '</div>';
+  }
+  root.innerHTML = h;
+}
+
+function card(m) {
+  const q    = m.current_qty;
+  const par  = m.par_qty   || 0;
+  const min  = m.min_qty   || 0;
+  const low  = m.low_qty   || 0;
+  let state  = 'empty';
+  if (q === 0) state = 'empty';
+  else if (low > 0 && q < low) state = 'low';
+  else if (min > 0 && q < min) state = 'warn';
+  else state = 'ok';
+
+  // Progress bar — par_qty is "full"; fall back to current qty (bar stays 100% until depleted)
+  const ceil = par > 0 ? par : q > 0 ? q : 1;
+  const pct  = Math.min(100, Math.round((q / ceil) * 100));
+
+  const typeClass = m.material_type==='Inlay' ? 'inlay-type' :
+                    m.material_type==='Ribbon' ? 'ribbon-type' : 'other-type';
+
+  const fmtQty = q.toLocaleString();
+
+  return `<div class="shelf-card ${state}">
+    <div class="card-top">
+      <span class="loc-id">${m.location_id}</span>
+      <span class="mat-type ${typeClass}">${m.material_type}</span>
+    </div>
+    <div class="mat-name">${m.material_name}</div>
+    <div class="qty-row">
+      <span class="qty-val">${fmtQty}</span>
+      <span class="qty-unit">${m.unit}</span>
+    </div>
+    <div class="bar-track">
+      <div class="bar-fill" style="width:${pct}%"></div>
+    </div>
+  </div>`;
+}
+
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>

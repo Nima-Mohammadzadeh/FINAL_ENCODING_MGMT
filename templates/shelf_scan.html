@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Stock Update</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0d0f12;color:#e2e8f0;font-family:"Segoe UI",Arial,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:hidden;display:flex;flex-direction:column}
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #1e2530;flex-shrink:0}
+.loc-pill{font-family:"Courier New",monospace;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:4px 12px;border-radius:20px;background:#1e3a5f;color:#60a5fa}
+.hdr-link{font-size:13px;color:#374151;text-decoration:none;font-weight:500}
+.picker{padding:12px 18px;border-bottom:1px solid #1e2530;flex-shrink:0}
+.picker label{display:block;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#4a5568;margin-bottom:6px}
+.picker select{width:100%;padding:11px 14px;font-size:15px;font-weight:500;background:#13171d;border:1.5px solid #2e3645;border-radius:10px;color:#e2e8f0;outline:none;-webkit-appearance:none}
+.stock-bar{display:flex;align-items:center;justify-content:space-between;margin:12px 18px 0;background:#13171d;border:1.5px solid #1e2530;border-radius:12px;padding:12px 16px;flex-shrink:0}
+.stock-label{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#4a5568;margin-bottom:4px}
+.stock-val{font-family:"Courier New",monospace;font-size:36px;font-weight:800;line-height:1;transition:color .15s}
+.stock-val.ok{color:#4ade80}.stock-val.warn{color:#fbbf24}.stock-val.low{color:#f87171}.stock-val.empty{color:#374151}
+.stock-unit{font-size:10px;color:#4a5568;font-family:"Courier New",monospace;margin-top:2px}
+.status-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.dot-ok{background:#4ade80}.dot-warn{background:#fbbf24}.dot-low{background:#f87171;box-shadow:0 0 8px rgba(248,113,113,.6)}.dot-empty{background:#374151}
+.form{padding:12px 18px;display:flex;flex-direction:column;gap:10px;flex-shrink:0}
+.form-label{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#4a5568;display:block;margin-bottom:4px}
+.quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.qbtn{padding:13px 4px;border-radius:9px;border:none;cursor:pointer;font-weight:800;font-size:14px;font-family:"Courier New",monospace;transition:transform .08s;-webkit-tap-highlight-color:transparent}
+.qbtn:active{transform:scale(.88)}
+.qbtn.minus{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.22)}
+.qbtn.plus{background:rgba(74,222,128,.12);color:#4ade80;border:1px solid rgba(74,222,128,.18)}
+.calc-wrap{background:#0a0c10;border:1.5px solid #1e2530;border-radius:12px;overflow:hidden}
+.calc-display{padding:10px 14px 8px;min-height:62px;display:flex;flex-direction:column;justify-content:flex-end;border-bottom:1px solid #1e2530}
+.calc-expr{font-family:"Courier New",monospace;font-size:12px;color:#4a5568;min-height:16px;text-align:right;word-break:break-all}
+.calc-val{font-family:"Courier New",monospace;font-size:28px;font-weight:800;color:#e2e8f0;text-align:right;line-height:1;transition:color .1s}
+.calc-val.pending{color:#60a5fa}.calc-val.negative{color:#f87171}
+.calc-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#1e2530}
+.ckey{padding:16px 8px;background:#0d0f12;font-size:18px;font-weight:700;font-family:"Courier New",monospace;color:#e2e8f0;border:none;cursor:pointer;text-align:center;transition:background .08s;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.ckey:active{background:#1e2530}
+.ckey.op{color:#60a5fa;font-size:20px}
+.ckey.fn{color:#94a3b8;font-size:14px}
+.ckey.apply{grid-column:span 4;background:#16a34a;color:#fff;font-size:16px;font-weight:700;padding:18px;letter-spacing:.03em}
+.ckey.apply:active{background:#15803d}
+.ckey.apply:disabled{background:#1f2937;color:#374151;cursor:not-allowed}
+.preview-row{display:flex;align-items:center;background:#0f1318;border-radius:10px;padding:10px 14px;font-family:"Courier New",monospace;font-size:13px;flex-shrink:0;margin:0 18px}
+.preview-label{color:#4a5568}.preview-arrow{color:#374151;margin:0 8px}.preview-to{font-weight:700;font-size:17px}
+.save-wrap{padding:12px 18px;flex-shrink:0}
+.save-btn{width:100%;padding:18px;background:#16a34a;color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;letter-spacing:.03em;transition:background .1s}
+.save-btn:active{background:#15803d}
+.save-btn:disabled{background:#1f2937;color:#374151;cursor:not-allowed}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(100px);background:#14532d;color:#4ade80;border:1px solid #166534;padding:12px 24px;border-radius:12px;font-size:15px;font-weight:700;transition:transform .25s cubic-bezier(.34,1.56,.64,1);pointer-events:none;white-space:nowrap;z-index:99}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast.err{background:#7f1d1d;color:#fca5a5;border-color:#991b1b}
+.empty-state{padding:60px 20px;text-align:center;color:#374151}
+.empty-state h2{font-size:18px;color:#4a5568;margin-bottom:8px}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <a href="/" class="hdr-link">&#8592; App</a>
+  <span class="loc-pill">{{ location_id }}</span>
+  <div style="width:48px"></div>
+</div>
+
+<div class="picker">
+  <label>Item / Product</label>
+  <select id="mat-select" onchange="selectMaterial()">
+    <option value="">Loading&#8230;</option>
+  </select>
+</div>
+
+<div class="stock-bar" id="stock-bar">
+  <div>
+    <div class="stock-label">Current Stock</div>
+    <div class="stock-val ok" id="current-qty">&#8212;</div>
+    <div class="stock-unit">labels</div>
+  </div>
+  <div class="status-dot dot-empty" id="status-dot"></div>
+</div>
+
+<div class="form" id="adj-form" style="display:none">
+
+  <div>
+    <span class="form-label">Quick Adjust</span>
+    <div class="quick-grid">
+      <button class="qbtn minus" onclick="quickAdj(-1000)">-1K</button>
+      <button class="qbtn minus" onclick="quickAdj(-100)">-100</button>
+      <button class="qbtn plus"  onclick="quickAdj(+100)">+100</button>
+      <button class="qbtn plus"  onclick="quickAdj(+1000)">+1K</button>
+      <button class="qbtn minus" onclick="quickAdj(-500)">-500</button>
+      <button class="qbtn minus" onclick="quickAdj(-50)">-50</button>
+      <button class="qbtn plus"  onclick="quickAdj(+50)">+50</button>
+      <button class="qbtn plus"  onclick="quickAdj(+500)">+500</button>
+    </div>
+  </div>
+
+  <div>
+    <span class="form-label">Calculator</span>
+    <div class="calc-wrap">
+      <div class="calc-display">
+        <div class="calc-expr" id="calc-expr"></div>
+        <div class="calc-val" id="calc-val">0</div>
+      </div>
+      <div class="calc-keys">
+        <button class="ckey fn"  onclick="calcClear()">AC</button>
+        <button class="ckey fn"  onclick="calcSign()">+/-</button>
+        <button class="ckey fn"  onclick="calcPct()">%</button>
+        <button class="ckey op"  onclick="calcOp('div')">&divide;</button>
+
+        <button class="ckey"     onclick="calcDigit('7')">7</button>
+        <button class="ckey"     onclick="calcDigit('8')">8</button>
+        <button class="ckey"     onclick="calcDigit('9')">9</button>
+        <button class="ckey op"  onclick="calcOp('mul')">&times;</button>
+
+        <button class="ckey"     onclick="calcDigit('4')">4</button>
+        <button class="ckey"     onclick="calcDigit('5')">5</button>
+        <button class="ckey"     onclick="calcDigit('6')">6</button>
+        <button class="ckey op"  onclick="calcOp('sub')">-</button>
+
+        <button class="ckey"     onclick="calcDigit('1')">1</button>
+        <button class="ckey"     onclick="calcDigit('2')">2</button>
+        <button class="ckey"     onclick="calcDigit('3')">3</button>
+        <button class="ckey op"  onclick="calcOp('add')">+</button>
+
+        <button class="ckey"     onclick="calcDigit('0')">0</button>
+        <button class="ckey"     onclick="calcDigit('00')">00</button>
+        <button class="ckey fn"  onclick="calcBack()">&#9003;</button>
+        <button class="ckey op"  onclick="calcEquals()">=</button>
+
+        <button class="ckey apply" id="calc-apply-btn"
+          onclick="applyCalc()" disabled>Apply to Stock</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="preview-row" id="preview-row" style="display:none">
+  <span class="preview-label">Now</span>
+  <span id="preview-from" style="color:#6b7280">0</span>
+  <span class="preview-arrow">&#8594;</span>
+  <span class="preview-to" id="preview-to">0</span>
+  <span style="font-size:10px;color:#4a5568;margin-left:4px">labels</span>
+  <button onclick="clearPending()"
+    style="margin-left:auto;background:none;border:none;color:#4a5568;font-size:20px;cursor:pointer;padding:0 6px">&#x2715;</button>
+</div>
+
+<div class="save-wrap">
+  <button class="save-btn" id="save-btn" onclick="saveUpdate()" disabled>
+    Update Stock
+  </button>
+</div>
+
+<div id="empty-state" class="empty-state" style="display:none">
+  <h2>No materials here</h2>
+  <p>Add materials in the Inventory tab.</p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const LOCATION_ID = "{{ location_id }}";
+let materials    = [];
+let currentMat   = null;
+let baseQty      = 0;
+let pendingDelta = 0;
+
+async function boot() {
+  try {
+    const locs = await fetch("/api/shelf/locations").then(r=>r.json());
+    const loc  = locs.find(l => l.id === LOCATION_ID);
+    materials  = (loc ? loc.materials || [] : []).filter(m => m.active !== 0);
+    const sel  = document.getElementById("mat-select");
+    if (!materials.length) {
+      sel.innerHTML = "<option>No items at this location</option>";
+      document.getElementById("stock-bar").style.display   = "none";
+      document.getElementById("empty-state").style.display = "block";
+      return;
+    }
+    sel.innerHTML = materials.map(m =>
+      "<option value=\"" + m.id + "\">" + m.material_name + "</option>"
+    ).join("");
+    selectMaterial();
+  } catch(e) {
+    document.getElementById("mat-select").innerHTML = "<option>Cannot reach server</option>";
+  }
+}
+
+function selectMaterial() {
+  var mid = document.getElementById("mat-select").value;
+  currentMat = materials.find(function(m){ return String(m.id) === String(mid); });
+  if (!currentMat) return;
+  baseQty = currentMat.current_qty;
+  pendingDelta = 0;
+  renderStock();
+  document.getElementById("adj-form").style.display   = "flex";
+  document.getElementById("preview-row").style.display = "none";
+  document.getElementById("save-btn").disabled = true;
+  calcClear();
+}
+
+function renderStock() {
+  var q   = baseQty + pendingDelta;
+  var low = currentMat ? currentMat.low_qty || 0 : 0;
+  var min = currentMat ? currentMat.min_qty || 0 : 0;
+  var st  = q===0 ? "empty" : (low>0&&q<low) ? "low" : (min>0&&q<min) ? "warn" : "ok";
+  var cols = {ok:"#4ade80",warn:"#fbbf24",low:"#f87171",empty:"#374151"};
+  var el   = document.getElementById("current-qty");
+  el.textContent = q.toLocaleString();
+  el.className   = "stock-val " + st;
+  el.style.color = cols[st];
+  document.getElementById("status-dot").className = "status-dot dot-" + st;
+}
+
+function showPreview() {
+  var pr = document.getElementById("preview-row");
+  if (pendingDelta === 0) { pr.style.display="none"; document.getElementById("save-btn").disabled=true; return; }
+  var newQ = Math.max(0, baseQty + pendingDelta);
+  document.getElementById("preview-from").textContent = baseQty.toLocaleString();
+  var toEl = document.getElementById("preview-to");
+  toEl.textContent = newQ.toLocaleString();
+  toEl.style.color = pendingDelta > 0 ? "#4ade80" : "#f87171";
+  pr.style.display = "flex";
+  document.getElementById("save-btn").disabled = false;
+}
+
+function clearPending() {
+  pendingDelta = 0;
+  renderStock();
+  document.getElementById("preview-row").style.display = "none";
+  document.getElementById("save-btn").disabled = true;
+}
+
+function quickAdj(delta) {
+  pendingDelta += delta;
+  renderStock();
+  showPreview();
+}
+
+// Calculator state
+var _cExpr = "", _cCurrent = "0", _cOp = "", _cPrev = "", _cNewNum = false;
+var _OPS = {add:"+", sub:"-", mul:"x", div:"/"};
+
+function _renderCalc() {
+  document.getElementById("calc-expr").textContent = _cExpr;
+  var val = parseFloat(_cCurrent) || 0;
+  var el  = document.getElementById("calc-val");
+  var display = _cCurrent === "" ? "0" : val.toLocaleString();
+  el.textContent = display;
+  el.className   = "calc-val" + (val < 0 ? " negative" : _cOp ? " pending" : "");
+  document.getElementById("calc-apply-btn").disabled = (val === 0 && !_cOp);
+}
+
+function calcDigit(d) {
+  if (_cNewNum) { _cCurrent = ""; _cNewNum = false; }
+  if (d === "00") {
+    if (_cCurrent === "0" || _cCurrent === "") return;
+    _cCurrent += "00";
+  } else {
+    _cCurrent = _cCurrent === "0" ? d : _cCurrent + d;
+  }
+  if (_cCurrent.replace("-","").length > 9)
+    _cCurrent = _cCurrent.slice(0, _cCurrent.startsWith("-") ? 10 : 9);
+  _renderCalc();
+}
+
+function calcOp(op) {
+  if (_cOp && _cPrev !== "" && !_cNewNum)
+    _cCurrent = String(_eval(_cPrev, _cOp, _cCurrent));
+  _cPrev   = _cCurrent;
+  _cOp     = op;
+  _cExpr   = Number(_cCurrent).toLocaleString() + " " + _OPS[op];
+  _cNewNum = true;
+  _renderCalc();
+}
+
+function calcEquals() {
+  if (!_cOp || _cPrev === "") { _renderCalc(); return; }
+  var result = _eval(_cPrev, _cOp, _cCurrent);
+  _cExpr   = Number(_cPrev).toLocaleString() + " " + _OPS[_cOp] + " " + Number(_cCurrent).toLocaleString() + " =";
+  _cCurrent = String(result);
+  _cPrev = ""; _cOp = ""; _cNewNum = true;
+  _renderCalc();
+}
+
+function _eval(a, op, b) {
+  var fa = parseFloat(a)||0, fb = parseFloat(b)||0;
+  if (op==="add") return Math.round(fa+fb);
+  if (op==="sub") return Math.round(fa-fb);
+  if (op==="mul") return Math.round(fa*fb);
+  if (op==="div") return fb!==0 ? Math.round(fa/fb) : 0;
+  return fa;
+}
+
+function calcSign() {
+  if (_cCurrent==="0"||_cCurrent==="") return;
+  _cCurrent = _cCurrent.startsWith("-") ? _cCurrent.slice(1) : "-"+_cCurrent;
+  _renderCalc();
+}
+
+function calcPct() {
+  _cCurrent = String(Math.round((parseFloat(_cCurrent)||0)/100));
+  _renderCalc();
+}
+
+function calcBack() {
+  if (_cNewNum) { _cOp=""; _cPrev=""; _cNewNum=false; _cCurrent="0"; _renderCalc(); return; }
+  _cCurrent = _cCurrent.length > 1 ? _cCurrent.slice(0,-1) : "0";
+  _renderCalc();
+}
+
+function calcClear() {
+  _cExpr=""; _cCurrent="0"; _cOp=""; _cPrev=""; _cNewNum=false;
+  _renderCalc();
+}
+
+function applyCalc() {
+  if (_cOp && _cPrev !== "") calcEquals();
+  var val = parseInt(_cCurrent) || 0;
+  if (val === 0) return;
+  pendingDelta += val;
+  renderStock();
+  showPreview();
+  calcClear();
+}
+
+async function saveUpdate() {
+  if (!currentMat || pendingDelta === 0) return;
+  var btn = document.getElementById("save-btn");
+  btn.disabled = true; btn.textContent = "Saving...";
+  try {
+    var r = await fetch("/api/shelf/materials/" + currentMat.id + "/adjust", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        change: pendingDelta,
+        type:   pendingDelta > 0 ? "restock" : "adjustment",
+        note:   "QR scan: " + (pendingDelta>0?"+":"") + pendingDelta
+      })
+    });
+    var d = await r.json();
+    if (!d.success) throw new Error(d.error || "Failed");
+
+    // Commit state
+    baseQty = d.new_qty;
+    currentMat.current_qty = baseQty;
+    pendingDelta = 0;
+
+    // Reset everything so the next entry can start immediately
+    renderStock();
+    calcClear();
+    document.getElementById("preview-row").style.display = "none";
+    btn.textContent = "Update Stock";
+    btn.disabled    = true;
+
+    // Toast confirms the save and shows the new total
+    toast("Saved \u2192 " + baseQty.toLocaleString() + " labels");
+
+  } catch(e) {
+    toast("Error \u2014 try again", true);
+    btn.textContent = "Update Stock";
+    btn.disabled    = false;  // let them retry on error
+  }
+}
+
+var _t;
+function toast(msg, err) {
+  var el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className   = "toast show" + (err ? " err" : "");
+  clearTimeout(_t);
+  _t = setTimeout(function(){ el.classList.remove("show"); }, 2500);
+}
+
+boot();
+</script>
+</body>
+</html>

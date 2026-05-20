@@ -1,0 +1,33 @@
+# Job Manager — Path Configuration
+# ─────────────────────────────────────────────────────────────────────────────
+# Windows: use backslashes  e.g.  Z:\Job Manager\data\local.db
+# Mac/Linux: use forward slashes  e.g.  /Volumes/SharedDrive/data/local.db
+#
+# Leave a value BLANK to use the built-in local fallback (next to app.py).
+# This is the recommended setting for home testing without a shared drive.
+# ─────────────────────────────────────────────────────────────────────────────
+
+[paths]
+
+# ── SHARED DRIVE (production) ─────────────────────────────────────────────────
+# Windows shop floor:
+#   database        = Z:\3 Encoding and Printing Files\Operations\local.db
+#   serial_registry = Z:\3 Encoding and Printing Files\Operations\serial_registry
+#   z_drive_base    = Z:\3 Encoding and Printing Files\Customers Encoding Files
+#   checklist_pdf   = Z:\Checklists & Spreadsheets\Encoding Checklist V4.1.pdf
+#
+# Mac with mounted share:
+#   database        = /Volumes/Operations/local.db
+#   serial_registry = /Volumes/Operations/serial_registry
+#   z_drive_base    = /Volumes/CustomerFiles
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── LOCAL / HOME TESTING (leave blank = auto local fallback) ──────────────────
+database        =
+serial_registry =
+z_drive_base    =
+checklist_pdf   =
+
+[server]
+host = 0.0.0.0
+port = 5050

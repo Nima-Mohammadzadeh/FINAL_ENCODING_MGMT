@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Roll Tracker</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0d0f12;color:#e2e8f0;
+  font-family:"Segoe UI",Arial,sans-serif;
+  -webkit-tap-highlight-color:transparent;overflow-x:hidden}
+:root{
+  --green:#4ade80;--amber:#fbbf24;--red:#f87171;--blue:#60a5fa;
+  --surface:#13171d;--surface2:#1e2530;--border:#2e3645;
+  --text:#e2e8f0;--dim:#9ca3af;--muted:#4a5568;--mono:"Courier New",monospace;
+}
+
+/* ── Layout ── */
+.hdr{display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--surface2);
+  flex-shrink:0;min-height:52px}
+.back-btn{background:none;border:none;color:var(--blue);font-size:20px;
+  cursor:pointer;padding:6px 8px;border-radius:6px;flex-shrink:0}
+.back-btn:active{background:var(--surface2)}
+.hdr-center{text-align:center;flex:1;min-width:0;padding:0 8px}
+.hdr-title{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr-sub{font-size:10.5px;color:var(--dim);font-family:var(--mono);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page{display:none;flex-direction:column;height:calc(100vh - 52px);overflow:hidden}
+.page.active{display:flex}
+
+/* ── Job list ── */
+.search-wrap{padding:10px 14px;background:#0a0c10;flex-shrink:0;
+  border-bottom:1px solid var(--surface2)}
+.search-input{width:100%;padding:10px 14px;font-size:15px;background:var(--surface);
+  border:1.5px solid var(--border);border-radius:10px;color:var(--text);outline:none}
+.jobs-list{flex:1;overflow-y:auto}
+.job-card{padding:13px 14px;border-bottom:1px solid var(--surface2);cursor:pointer;
+  display:flex;align-items:center;gap:10px;transition:background .1s}
+.job-card:active{background:var(--surface2)}
+.job-badge{font-family:var(--mono);font-size:11px;font-weight:700;
+  padding:3px 8px;border-radius:4px;background:#1e3a5f;color:var(--blue);
+  white-space:nowrap;flex-shrink:0}
+.job-info{flex:1;min-width:0}
+.job-name{font-size:13.5px;font-weight:600;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.job-meta{font-size:11px;color:var(--muted);margin-top:2px;font-family:var(--mono)}
+.job-progress-bar{height:3px;background:var(--surface2);border-radius:2px;
+  margin-top:5px;overflow:hidden}
+.job-progress-fill{height:100%;background:var(--green);border-radius:2px;
+  transition:width .3s}
+.pdot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.p-High{background:var(--red)}.p-Medium{background:var(--amber)}.p-Low{background:var(--muted)}
+
+/* ── Job info bar ── */
+.job-info-bar{background:var(--surface);border-bottom:1px solid var(--surface2);
+  padding:10px 14px;flex-shrink:0}
+.job-info-bar-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.job-num{font-family:var(--mono);font-size:18px;font-weight:800;color:var(--blue)}
+.job-status-badge{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:700;
+  font-family:var(--mono);text-transform:uppercase}
+.status-Pending{background:rgba(251,191,36,.15);color:var(--amber)}
+.status-In.Progress,.status-InProgress{background:rgba(96,165,250,.15);color:var(--blue)}
+.status-Complete{background:rgba(74,222,128,.15);color:var(--green)}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}
+.info-item{font-size:11px;color:var(--muted)}
+.info-val{font-weight:600;color:var(--text);font-size:11.5px}
+.stats-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.stat-chip{background:var(--surface2);border-radius:6px;padding:5px 10px;
+  text-align:center;font-family:var(--mono);font-size:10.5px;flex:1;min-width:60px}
+.stat-chip .sv{font-size:17px;font-weight:800;display:block;line-height:1.2}
+
+/* ── Scan bar ── */
+.scan-bar{padding:8px 14px;background:#0a0c10;border-bottom:1px solid var(--surface2);
+  flex-shrink:0}
+.scan-row{display:flex;gap:8px;align-items:center}
+.scan-input{flex:1;padding:10px 12px;font-size:13.5px;font-family:var(--mono);
+  background:var(--surface);border:1.5px solid var(--border);border-radius:8px;
+  color:var(--text);outline:none;letter-spacing:.04em}
+.scan-input:focus{border-color:var(--blue)}
+.scan-x{background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:6px}
+.scan-hint{font-size:10px;color:var(--muted);margin-top:4px;font-family:var(--mono)}
+
+/* ── Scan result panel ── */
+.scan-panel{background:var(--surface);border-bottom:1px solid var(--surface2);
+  flex-shrink:0;overflow:hidden;transition:max-height .25s ease;max-height:0}
+.scan-panel.open{max-height:220px}
+.scan-panel-inner{padding:10px 14px}
+.scan-found{border-left:3px solid var(--green)}
+.scan-notfound{border-left:3px solid var(--red)}
+.scan-title{font-size:10px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.08em;margin-bottom:7px}
+.scan-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px}
+.scan-kv{display:flex;flex-direction:column}
+.scan-k{font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.scan-v{font-size:12.5px;font-weight:700;font-family:var(--mono);color:var(--text)}
+.scan-v.green{color:var(--green)}.scan-v.amber{color:var(--amber)}.scan-v.red{color:var(--red)}
+
+/* ── Roll list ── */
+.rolls-area{flex:1;overflow-y:auto;padding:0}
+.rolls-header{display:flex;align-items:center;justify-content:space-between;
+  padding:8px 14px 6px;flex-shrink:0}
+.rolls-label{font-size:10px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.08em;color:var(--muted)}
+.rolls-pct{font-size:11px;font-family:var(--mono);color:var(--dim)}
+.prog-bar{height:4px;background:var(--surface2);overflow:hidden;flex-shrink:0}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--green));transition:width .5s}
+
+.roll-card{padding:10px 14px;border-bottom:1px solid var(--surface2);
+  display:flex;align-items:stretch;gap:10px;transition:background .15s}
+.roll-card.scan-highlight{background:rgba(59,130,246,.12);border-left:3px solid var(--blue)}
+.roll-card.roll-done{background:rgba(74,222,128,.04)}
+.roll-card.roll-active{background:rgba(59,130,246,.06);border-left:3px solid var(--blue)}
+.roll-num-col{display:flex;flex-direction:column;align-items:center;
+  justify-content:center;min-width:38px;flex-shrink:0}
+.roll-num-badge{font-family:var(--mono);font-size:20px;font-weight:800;line-height:1}
+.roll-status-dot{width:6px;height:6px;border-radius:50%;margin-top:4px}
+.dot-done{background:var(--green)}
+.dot-active{background:var(--blue);box-shadow:0 0 6px rgba(96,165,250,.7);
+  animation:pulse 1.5s ease-in-out infinite}
+.dot-pending{background:var(--surface2);border:1px solid var(--border)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+.roll-data{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.roll-top{display:flex;align-items:center;gap:8px}
+.roll-qty{font-size:13px;font-weight:700}
+.roll-tag-badge{font-size:9px;padding:1px 5px;border-radius:3px;
+  background:rgba(96,165,250,.15);color:var(--blue);font-family:var(--mono)}
+.roll-done-time{font-size:9px;color:var(--muted);font-family:var(--mono)}
+.roll-serials{font-size:10.5px;color:var(--muted);font-family:var(--mono);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roll-epc{font-size:10px;color:#374151;font-family:var(--mono);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.roll-actions{display:flex;flex-direction:column;gap:5px;justify-content:center;flex-shrink:0}
+.btn-done{padding:5px 10px;border-radius:6px;border:none;cursor:pointer;
+  font-size:11px;font-weight:700;white-space:nowrap;
+  background:rgba(74,222,128,.15);color:var(--green);border:1px solid rgba(74,222,128,.25)}
+.btn-done:active{background:rgba(74,222,128,.3)}
+.btn-done.is-done{background:rgba(74,222,128,.07);color:#166534;border-color:rgba(74,222,128,.12)}
+.btn-tag{padding:5px 8px;border-radius:6px;border:1px solid var(--border);
+  background:var(--surface2);color:var(--dim);cursor:pointer;font-size:14px}
+.btn-tag:active{background:var(--border)}
+.btn-tag.tagged{color:var(--blue);border-color:rgba(96,165,250,.3)}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:16px;left:50%;
+  transform:translateX(-50%) translateY(80px);
+  background:#14532d;color:var(--green);border:1px solid #166534;
+  padding:10px 18px;border-radius:10px;font-size:13.5px;font-weight:700;
+  transition:transform .25s cubic-bezier(.34,1.56,.64,1);
+  pointer-events:none;white-space:nowrap;z-index:99}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast.err{background:#7f1d1d;color:var(--red);border-color:#991b1b}
+
+/* ── Misc ── */
+.spinner{width:22px;height:22px;border:2.5px solid var(--surface2);
+  border-top-color:var(--blue);border-radius:50%;
+  animation:spin .7s linear infinite;margin:24px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{padding:36px 20px;text-align:center;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body data-job-id="{{ job_id | default('') }}">
+
+<!-- Header -->
+<div class="hdr">
+  <button class="back-btn" id="back-btn" style="visibility:hidden" onclick="goBack()">&#8592;</button>
+  <div class="hdr-center">
+    <div class="hdr-title" id="hdr-title">&#128220; Roll Tracker</div>
+    <div class="hdr-sub" id="hdr-sub">Select a job to begin</div>
+  </div>
+  <a href="/" style="color:var(--muted);font-size:12px;text-decoration:none;flex-shrink:0">App&#8599;</a>
+</div>
+
+<!-- PAGE 1: Job list -->
+<div class="page active" id="page-jobs">
+  <div class="search-wrap">
+    <input class="search-input" id="job-search" placeholder="Search by job #, customer, PO, UPC..."
+      oninput="filterJobs(this.value)" autocomplete="off"/>
+  </div>
+  <div class="jobs-list" id="jobs-list"><div class="spinner"></div></div>
+</div>
+
+<!-- PAGE 2: Job detail + roll tracker -->
+<div class="page" id="page-detail">
+
+  <!-- Job info bar -->
+  <div class="job-info-bar" id="job-info-bar"></div>
+
+  <!-- Scan bar -->
+  <div class="scan-bar">
+    <div class="scan-row">
+      <input class="scan-input" id="scan-input"
+        placeholder="Scan RFID label..."
+        autocomplete="off" spellcheck="false"
+        oninput="onScanInput()" onkeydown="onScanKey(event)"/>
+      <button class="scan-x" onclick="clearScan()" title="Clear">&#10005;</button>
+    </div>
+    <div class="scan-hint" id="scan-hint">Ready &mdash; trigger the Zebra scanner to look up any label</div>
+  </div>
+
+  <!-- Scan result panel (slides open) -->
+  <div class="scan-panel" id="scan-panel">
+    <div class="scan-panel-inner" id="scan-panel-inner"></div>
+  </div>
+
+  <!-- Roll progress header -->
+  <div class="rolls-header">
+    <span class="rolls-label">Rolls</span>
+    <span class="rolls-pct" id="rolls-pct"></span>
+  </div>
+  <div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+
+  <!-- Roll list -->
+  <div class="rolls-area" id="rolls-area"><div class="spinner"></div></div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var _jobs=[], _curJob=null, _curRolls=[], _scanTimer=null, _highlightTimer=null;
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+async function boot() {
+  var jobId = document.body.dataset.jobId;
+  if (jobId && parseInt(jobId)) { await loadJobDetail(parseInt(jobId)); }
+  else { await loadJobs(); }
+}
+
+// ── Job list ──────────────────────────────────────────────────────────────────
+async function loadJobs() {
+  try {
+    var d = await fetch('/api/jobs').then(r=>r.json());
+    _jobs = d.jobs || [];
+    renderJobs(_jobs);
+  } catch(e) {
+    document.getElementById('jobs-list').innerHTML =
+      '<div class="empty">Cannot reach server</div>';
+  }
+}
+
+function renderJobs(jobs) {
+  var el = document.getElementById('jobs-list');
+  if (!jobs.length) {
+    el.innerHTML = '<div class="empty">No active jobs</div>'; return;
+  }
+  el.innerHTML = jobs.map(function(j) {
+    var comp = j.rolls_completed || 0;
+    var tot  = j.rolls_total     || 0;
+    var pct  = tot > 0 ? Math.round(comp/tot*100) : 0;
+    var po   = j.po_number ? '  PO: '+j.po_number : '';
+    return '<div class="job-card" onclick="loadJobDetail('+j.id+')">'
+      + '<div class="pdot p-'+(j.priority||'Medium')+'"></div>'
+      + '<div class="job-badge">'+j.job_number+'</div>'
+      + '<div class="job-info">'
+        + '<div class="job-name">'+j.customer+' &mdash; '+(j.title||'')+'</div>'
+        + '<div class="job-meta">'+(j.upc||'')+(po)+'  &middot;  '+(j.quantity||0).toLocaleString()+' labels'+'</div>'
+        + (tot > 0
+            ? '<div class="job-progress-bar"><div class="job-progress-fill" style="width:'+pct+'%"></div></div>'
+            : '')
+      + '</div>'
+      + '<div style="color:var(--muted);font-size:18px">&#8250;</div>'
+    + '</div>';
+  }).join('');
+}
+
+function filterJobs(q) {
+  var lq = q.toLowerCase();
+  renderJobs(_jobs.filter(function(j) {
+    return (j.job_number||'').toLowerCase().includes(lq)
+        || (j.customer||'').toLowerCase().includes(lq)
+        || (j.title||'').toLowerCase().includes(lq)
+        || (j.upc||'').includes(lq)
+        || (j.po_number||'').toLowerCase().includes(lq);
+  }));
+}
+
+// ── Job detail ────────────────────────────────────────────────────────────────
+async function loadJobDetail(jobId) {
+  showPage('page-detail');
+  document.getElementById('hdr-sub').textContent = 'Loading...';
+  document.getElementById('back-btn').style.visibility = 'visible';
+  document.getElementById('job-info-bar').innerHTML = '<div class="spinner"></div>';
+  document.getElementById('rolls-area').innerHTML   = '<div class="spinner"></div>';
+
+  try {
+    var res = await Promise.all([
+      fetch('/api/jobs/'+jobId).then(r=>r.json()),
+      fetch('/api/jobs/'+jobId+'/rolls').then(r=>r.json()),
+    ]);
+    var jobData = res[0].job || res[0];
+    var rollData = res[1];
+    _curJob   = jobData;
+    _curRolls = rollData.rolls || [];
+    jobData._total_rolls = _curRolls.length;
+
+    document.getElementById('hdr-title').textContent = jobData.job_number;
+    document.getElementById('hdr-sub').textContent   = jobData.customer;
+
+    renderJobInfoBar(jobData, rollData);
+    renderRolls(_curRolls);
+    document.getElementById('scan-input').focus();
+  } catch(e) {
+    document.getElementById('job-info-bar').innerHTML =
+      '<div style="color:var(--red);padding:12px;font-size:12px">Error loading job: '+e.message+'</div>';
+  }
+}
+
+function renderJobInfoBar(job, rd) {
+  var comp  = (rd.completed||0);
+  var total = (rd.total||0);
+  var pct   = total>0 ? Math.round(comp/total*100) : 0;
+  var labelsEncoded = _curRolls
+    .filter(function(r){return r.status==='complete';})
+    .reduce(function(s,r){return s+(r.quantity||0);}, 0);
+  var totalLabels = job.quantity || 0;
+  var po    = job.po_number || job.job_ticket || '';
+  var inlay = job.inlay_type || '';
+  var size  = job.label_size || '';
+
+  document.getElementById('job-info-bar').innerHTML =
+    '<div class="job-info-bar-top">'
+      + '<div class="job-num">'+job.job_number+'</div>'
+      + '<span class="job-status-badge status-'+(job.status||'Pending').replace(' ','')
+        +'">'+(job.status||'Pending')+'</span>'
+    + '</div>'
+    + '<div class="info-grid">'
+      + (po    ? '<div class="info-item">PO / Ticket <span class="info-val">'+po+'</span></div>' : '')
+      + (inlay ? '<div class="info-item">Inlay <span class="info-val">'+inlay+'</span></div>' : '')
+      + (size  ? '<div class="info-item">Label Size <span class="info-val">'+size+'</span></div>' : '')
+      + (job.upc ? '<div class="info-item">UPC <span class="info-val" style="font-family:var(--mono)">'+job.upc+'</span></div>' : '')
+    + '</div>'
+    + '<div class="stats-row">'
+      + '<div class="stat-chip"><span class="sv">'+total+'</span>Rolls</div>'
+      + '<div class="stat-chip"><span class="sv" style="color:var(--green)">'+comp+'</span>Done</div>'
+      + '<div class="stat-chip"><span class="sv" style="color:var(--amber)">'+(total-comp)+'</span>Left</div>'
+      + '<div class="stat-chip"><span class="sv">'+pct+'%</span>Complete</div>'
+      + '<div class="stat-chip"><span class="sv" style="font-size:13px">'+labelsEncoded.toLocaleString()+'</span>Encoded</div>'
+    + '</div>';
+}
+
+function renderRolls(rolls) {
+  var total = rolls.length;
+  var comp  = rolls.filter(function(r){return r.status==='complete';}).length;
+  var pct   = total > 0 ? Math.round(comp/total*100) : 0;
+
+  document.getElementById('prog-fill').style.width = pct+'%';
+  document.getElementById('rolls-pct').textContent =
+    comp+' / '+total+' rolls complete  ('+pct+'%)';
+
+  var el = document.getElementById('rolls-area');
+  if (!rolls.length) {
+    el.innerHTML = '<div class="empty">No rolls — job needs UPC, Qty, LPR and start serial.</div>';
+    return;
+  }
+
+  var firstPending = rolls.find(function(r){return r.status!=='complete';});
+
+  el.innerHTML = rolls.map(function(r) {
+    var done   = r.status === 'complete';
+    var active = !done && firstPending && firstPending.roll_number === r.roll_number;
+
+    var numColor = done ? 'var(--green)' : active ? 'var(--blue)' : 'var(--text)';
+    var dotClass = done ? 'dot-done' : active ? 'dot-active' : 'dot-pending';
+    var cardClass= done ? 'roll-done' : active ? 'roll-active' : '';
+
+    // Serial range — short form
+    var ss = (r.serial_start||0).toLocaleString();
+    var se = (r.serial_end||0).toLocaleString();
+    // EPC range — last 6 hex chars for brevity
+    var es = r.epc_start ? r.epc_start.slice(-6) : '';
+    var ee = r.epc_end   ? r.epc_end.slice(-6)   : '';
+
+    var doneTime = r.completed_at
+      ? new Date(r.completed_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
+      : '';
+
+    return '<div class="roll-card '+cardClass+'" id="roll-card-'+r.roll_number+'">'
+      // Number + status dot
+      + '<div class="roll-num-col">'
+        + '<div class="roll-num-badge" style="color:'+numColor+'">'+(r.roll_number)+'</div>'
+        + '<div class="roll-status-dot '+dotClass+'"></div>'
+      + '</div>'
+      // Data
+      + '<div class="roll-data">'
+        + '<div class="roll-top">'
+          + '<span class="roll-qty" style="color:'+(done?'var(--green)':'var(--text)')+'">'+
+              (r.quantity||0).toLocaleString()+' labels'
+          + '</span>'
+          + (active ? '<span style="font-size:10px;color:var(--blue);font-weight:700">&#9658; CURRENT</span>' : '')
+          + (done && doneTime ? '<span class="roll-done-time">'+doneTime+'</span>' : '')
+          + (r.tag_printed_at ? '<span class="roll-tag-badge">&#128342; tagged</span>' : '')
+        + '</div>'
+        + '<div class="roll-serials">Ser: '+ss+' &ndash; '+se+'</div>'
+        + (es ? '<div class="roll-epc">EPC: ...'+es+' &ndash; ...'+ee+'</div>' : '')
+      + '</div>'
+      // Actions
+      + '<div class="roll-actions">'
+        + '<button class="btn-done'+(done?' is-done':'')+'" onclick="toggleDone('+r.roll_number+','+done+')">'
+          + (done ? 'Done &#10003;' : 'Complete')
+        + '</button>'
+        + '<button class="btn-tag'+(r.tag_printed_at?' tagged':'')+'" onclick="printTag('+r.roll_number+')" title="Print roll tag">&#128342;</button>'
+      + '</div>'
+    + '</div>';
+  }).join('');
+}
+
+// ── Roll actions ──────────────────────────────────────────────────────────────
+async function toggleDone(rollNum, isDone) {
+  if (!_curJob) return;
+  var newStatus = isDone ? 'pending' : 'complete';
+  try {
+    await fetch('/api/jobs/'+_curJob.id+'/rolls/'+rollNum+'/status', {
+      method:'PATCH', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({status: newStatus})
+    });
+    var d = await fetch('/api/jobs/'+_curJob.id+'/rolls').then(r=>r.json());
+    _curRolls = d.rolls || [];
+    _curJob._total_rolls = _curRolls.length;
+    renderJobInfoBar(_curJob, d);
+    renderRolls(_curRolls);
+    toast(newStatus==='complete'
+      ? 'Roll '+rollNum+' marked complete'
+      : 'Roll '+rollNum+' reset to pending');
+  } catch(e) { toast('Error: '+e.message, true); }
+}
+
+async function printTag(rollNum) {
+  if (!_curJob) return;
+  var btn = document.querySelector('#roll-card-'+rollNum+' .btn-tag');
+  if (btn) { btn.disabled=true; btn.textContent='...'; }
+  try {
+    var r = await fetch('/api/jobs/'+_curJob.id+'/rolls/'+rollNum+'/print-tag', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'
+    });
+    var d = await r.json();
+    if (d.success) {
+      toast('Tag sent to printer');
+      var d2 = await fetch('/api/jobs/'+_curJob.id+'/rolls').then(r=>r.json());
+      _curRolls = d2.rolls || [];
+      renderRolls(_curRolls);
+    } else {
+      toast(d.error || 'Print failed', true);
+      if (btn) { btn.disabled=false; btn.textContent='&#128342;'; }
+    }
+  } catch(e) {
+    toast('Print error: '+e.message, true);
+    if (btn) { btn.disabled=false; btn.textContent='&#128342;'; }
+  }
+}
+
+// ── EPC Scan ──────────────────────────────────────────────────────────────────
+function onScanInput() {
+  clearTimeout(_scanTimer);
+  var val = document.getElementById('scan-input').value.trim();
+  if (!val) return;
+  _scanTimer = setTimeout(function(){ processEPC(val); }, 180);
+}
+function onScanKey(e) {
+  if (e.key === 'Enter') {
+    clearTimeout(_scanTimer);
+    var val = document.getElementById('scan-input').value.trim();
+    if (val) processEPC(val);
+  }
+}
+
+async function processEPC(raw) {
+  var val = raw.trim().toUpperCase().replace(/[^0-9A-F]/g,'');
+  if (val.length < 16) {
+    setHint('EPC too short — scan a label');
+    clearInput();
+    return;
+  }
+
+  setHint('Looking up...');
+  var panel = document.getElementById('scan-panel');
+  var inner = document.getElementById('scan-panel-inner');
+
+  try {
+    var url = '/api/scan/epc?epc='+encodeURIComponent(val);
+    if (_curJob) url += '&job_id='+_curJob.id;
+    var r = await fetch(url).then(r=>r.json());
+
+    if (r.found) {
+      var roll = r.roll;
+      var job  = r.job;
+      var pos  = r.position_in_roll || 0;
+      var pct  = roll.quantity > 0 ? Math.round(pos/roll.quantity*100) : 0;
+
+      // Determine if label belongs to a different job
+      var wrongJob = _curJob && job.job_number !== _curJob.job_number;
+
+      inner.className = 'scan-panel-inner scan-found';
+      inner.innerHTML =
+        '<div class="scan-title" style="color:'+(wrongJob?'var(--amber)':'var(--green)')+';">'
+          +(wrongJob ? '&#9888; Different Job' : '&#10003; Label Found')
+        +'</div>'
+        +'<div class="scan-grid">'
+          +'<div class="scan-kv"><span class="scan-k">Job</span>'
+            +'<span class="scan-v '+(wrongJob?'amber':'green')+'">'+job.job_number+'</span></div>'
+          +'<div class="scan-kv"><span class="scan-k">Roll</span>'
+            +'<span class="scan-v green">'+roll.roll_number+' of '+(_curRolls.length||'?')+'</span></div>'
+          +'<div class="scan-kv"><span class="scan-k">Label in roll</span>'
+            +'<span class="scan-v">'+pos.toLocaleString()+' / '+roll.quantity.toLocaleString()+' ('+pct+'%)</span></div>'
+          +'<div class="scan-kv"><span class="scan-k">Serial</span>'
+            +'<span class="scan-v">'+(r.decoded_serial||0).toLocaleString()+'</span></div>'
+          +'<div class="scan-kv"><span class="scan-k">Roll status</span>'
+            +'<span class="scan-v '+(roll.status==='complete'?'green':'amber')+'">'+roll.status+'</span></div>'
+          +'<div class="scan-kv"><span class="scan-k">EPC</span>'
+            +'<span class="scan-v" style="font-size:10.5px">'+val.slice(0,8)+'...'+val.slice(-4)+'</span></div>'
+        +'</div>';
+
+      panel.classList.add('open');
+
+      // Highlight and scroll to the roll in the list
+      document.querySelectorAll('.roll-card').forEach(function(el){
+        el.classList.remove('scan-highlight');
+      });
+      var rollEl = document.getElementById('roll-card-'+roll.roll_number);
+      if (rollEl) {
+        rollEl.classList.add('scan-highlight');
+        rollEl.scrollIntoView({behavior:'smooth', block:'center'});
+        clearTimeout(_highlightTimer);
+        _highlightTimer = setTimeout(function(){
+          rollEl.classList.remove('scan-highlight');
+        }, 4000);
+      }
+
+      setHint('Roll '+roll.roll_number+' &mdash; label '+pos.toLocaleString()+' of '+roll.quantity.toLocaleString());
+
+    } else {
+      inner.className = 'scan-panel-inner scan-notfound';
+      inner.innerHTML =
+        '<div class="scan-title" style="color:var(--red)">Not Found</div>'
+        +'<div class="scan-grid">'
+          +'<div class="scan-kv"><span class="scan-k">Serial decoded</span>'
+            +'<span class="scan-v red">'+(r.decoded_serial||0).toLocaleString()+'</span></div>'
+          +'<div class="scan-kv"><span class="scan-k">UPC decoded</span>'
+            +'<span class="scan-v">'+(r.decoded_upc||'?')+'</span></div>'
+          +'<div class="scan-kv scan-k" style="grid-column:span 2;margin-top:4px">'
+            +(r.message||'EPC not matched to any roll in any job')
+          +'</div>'
+        +'</div>';
+      panel.classList.add('open');
+      setHint('EPC not found in any job');
+    }
+  } catch(e) {
+    inner.className = 'scan-panel-inner scan-notfound';
+    inner.innerHTML = '<div class="scan-title" style="color:var(--red)">Error</div>'
+      + '<div style="font-size:12px;color:var(--dim)">'+e.message+'</div>';
+    panel.classList.add('open');
+    setHint('Lookup error');
+  }
+
+  clearInput();
+}
+
+function clearScan() {
+  clearInput();
+  document.getElementById('scan-panel').classList.remove('open');
+  setHint('Ready &mdash; trigger the Zebra scanner to look up any label');
+  document.querySelectorAll('.roll-card').forEach(function(el){
+    el.classList.remove('scan-highlight');
+  });
+}
+
+function clearInput() {
+  setTimeout(function(){
+    var el = document.getElementById('scan-input');
+    el.value = '';
+    el.focus();
+  }, 200);
+}
+
+function setHint(msg) {
+  document.getElementById('scan-hint').innerHTML = msg;
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
+  document.getElementById(id).classList.add('active');
+}
+
+function goBack() {
+  _curJob=null; _curRolls=[];
+  document.getElementById('hdr-title').textContent='Roll Tracker';
+  document.getElementById('hdr-sub').textContent='Select a job to begin';
+  document.getElementById('back-btn').style.visibility='hidden';
+  document.getElementById('scan-panel').classList.remove('open');
+  showPage('page-jobs');
+  loadJobs();
+}
+
+var _t;
+function toast(msg, err) {
+  var el=document.getElementById('toast');
+  el.textContent=msg;
+  el.className='toast show'+(err?' err':'');
+  clearTimeout(_t);
+  _t=setTimeout(function(){el.classList.remove('show');},2200);
+}
+
+boot();
+</script>
+</body>
+</html>
